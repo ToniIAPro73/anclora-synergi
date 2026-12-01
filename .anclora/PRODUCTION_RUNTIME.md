@@ -110,6 +110,7 @@ local or alternate database unless Toni explicitly requests it.
 MIGRATION_SYSTEM=PostgreSQL / Neon Serverless
 MIGRATION_STRATEGY=CUSTOM_OR_MANUAL
 MIGRATION_DIRECTORY=MANAGED_OR_INLINE
+MIGRATION_GATE_ADOPTED=false
 MIGRATION_RUNNER=MANUAL
 
 All schema migrations apply strictly against the designated production database.
