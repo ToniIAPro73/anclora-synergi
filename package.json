@@ -4,7 +4,7 @@
   "private": true,
   "scripts": {
     "dev": "node -e \"const p='../anclora-infrastructure/scripts/free-port.mjs';if(require('fs').existsSync(p)){try{require('child_process').execFileSync(process.execPath,[p],{stdio:'inherit'})}catch(e){process.exit(e.status||1)}}\" && powershell -ExecutionPolicy Bypass -File ./scripts/dev-safe.ps1",
-    "build": "next build",
+    "build": "next build --webpack",
     "start": "next start",
     "lint": "eslint .",
     "test": "tsx --test tests/**/*.test.ts"
