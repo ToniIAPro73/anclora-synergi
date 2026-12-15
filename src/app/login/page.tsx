@@ -17,11 +17,8 @@ export default async function LoginPage({ searchParams }: PageProps) {
 
   const params = await searchParams
   const emailParam = params.email
-  const useEnvAutofill = process.env.UTILIZAR_USER_TEXT?.trim().toLowerCase() === 'true'
-  const envEmail = useEnvAutofill ? process.env.USER_TEXT?.trim() || '' : ''
-  const envSecret = useEnvAutofill ? process.env.PASS_TEXT?.trim() || '' : ''
   const requestedEmail = Array.isArray(emailParam) ? emailParam[0] || '' : emailParam || ''
-  const prefillEmail = requestedEmail || envEmail
 
-  return <SynergiLoginPage prefillEmail={prefillEmail} prefillSecret={envSecret} />
+  // Credentials are never pre-filled. Only an e-mail explicitly carried by an invitation link (?email=) may appear.
+  return <SynergiLoginPage prefillEmail={requestedEmail} />
 }

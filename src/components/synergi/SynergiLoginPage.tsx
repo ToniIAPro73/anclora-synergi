@@ -10,15 +10,13 @@ import { SYNERGI_BRAND } from '@/lib/synergi-brand'
 
 export function SynergiLoginPage({
   prefillEmail = '',
-  prefillSecret = '',
 }: {
   prefillEmail?: string
-  prefillSecret?: string
 }) {
   const { language, t } = useI18n()
   const [form, setForm] = useState({
     email: prefillEmail,
-    secret: prefillSecret,
+    secret: '',
     remember: true,
   })
   const [submitting, setSubmitting] = useState(false)
