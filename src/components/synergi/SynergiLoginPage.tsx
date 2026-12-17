@@ -1,12 +1,11 @@
 'use client'
 
-import { useState, type FormEvent } from 'react'
+import { useEffect, useState, type FormEvent } from 'react'
 import Link from 'next/link'
-import { KeyRound, Mail, ShieldCheck, Sparkles } from 'lucide-react'
+import { ArrowLeft, KeyRound, Mail, ShieldCheck } from 'lucide-react'
 import { SynergiBrandMark } from '@/components/synergi/SynergiBrandMark'
 import { SynergiUiToggles } from '@/components/synergi/SynergiUiToggles'
-import { buildPrivateEstatesHref, useI18n } from '@/lib/i18n'
-import { SYNERGI_BRAND } from '@/lib/synergi-brand'
+import { useI18n } from '@/lib/i18n'
 
 export function SynergiLoginPage({
   prefillEmail = '',
@@ -14,224 +13,173 @@ export function SynergiLoginPage({
   prefillEmail?: string
 }) {
   const { language, t } = useI18n()
-  const [form, setForm] = useState({
-    email: prefillEmail,
-    secret: '',
-    remember: true,
-  })
+  const en = language === 'en'
+  const [form, setForm] = useState({ email: prefillEmail, secret: '', remember: true })
   const [submitting, setSubmitting] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [notice, setNotice] = useState<string | null>(null)
-  const [reissueEmail, setReissueEmail] = useState(prefillEmail)
-  const [reissueSubmitting, setReissueSubmitting] = useState(false)
-  const [reissueNotice, setReissueNotice] = useState<string | null>(null)
-  const [reissueError, setReissueError] = useState<string | null>(null)
+  const [identityEnabled, setIdentityEnabled] = useState(false)
+  const [identityErr, setIdentityErr] = useState('')
+  const [flagOpen, setFlagOpen] = useState(false)
+  const [showLegacy, setShowLegacy] = useState(false)
+
+  useEffect(() => {
+    const err = new URLSearchParams(window.location.search).get('identity_error') || ''
+    if (err) {
+      setIdentityErr(err)
+      setFlagOpen(true)
+    }
+    fetch('/api/auth/anclora-identity/status')
+      .then((r) => r.json())
+      .then((d) => setIdentityEnabled(Boolean(d?.enabled)))
+      .catch(() => {})
+  }, [])
+
+  const identityMessage =
+    identityErr === 'membership_required'
+      ? en
+        ? 'This Anclora Identity session has no Synergi access yet. Switch account or request partner admission.'
+        : 'Esta sesión de Anclora Identity aún no tiene acceso a Synergi. Cambia de cuenta o solicita admisión.'
+      : identityErr
+        ? en
+          ? 'Could not complete Anclora Identity sign-in.'
+          : 'No se pudo completar el acceso con Anclora Identity.'
+        : ''
+
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     setSubmitting(true)
     setError(null)
     setNotice(null)
-
     try {
       const response = await fetch('/api/partner/session', {
         method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({
-          email: form.email,
-          secret: form.secret,
-          remember: form.remember,
-        }),
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email: form.email, secret: form.secret, remember: form.remember }),
       })
-
-      const body = (await response.json().catch(() => null)) as
-        | { error?: string; status?: string; next_url?: string }
-        | null
-
-      if (!response.ok) {
-        throw new Error(body?.error || t('loginError'))
-      }
-
-      if (body?.status === 'activation_required') {
-        setNotice(t('loginActivationRequired'))
-      } else {
-        setNotice(t('loginSuccess'))
-      }
-
+      const body = (await response.json().catch(() => null)) as { error?: string; status?: string; next_url?: string } | null
+      if (!response.ok) throw new Error(body?.error || t('loginError'))
+      setNotice(body?.status === 'invited' ? t('loginNoticeInvited') : t('loginNoticeActive'))
       window.location.assign(body?.next_url || '/workspace')
-    } catch (submitError) {
-      setError(submitError instanceof Error ? submitError.message : t('loginError'))
+    } catch (err) {
+      setError(err instanceof Error ? err.message : t('loginError'))
+    } finally {
       setSubmitting(false)
     }
   }
 
-  async function handleReissue(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault()
-    setReissueSubmitting(true)
-    setReissueNotice(null)
-    setReissueError(null)
-
-    try {
-      const response = await fetch('/api/partner/reissue', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({ email: reissueEmail }),
-      })
-
-      const body = (await response.json().catch(() => null)) as { error?: string; message?: string } | null
-      if (!response.ok) {
-        throw new Error(body?.error || t('reissueError'))
-      }
-
-      setReissueNotice(body?.message || t('reissueSuccess'))
-    } catch (submitError) {
-      setReissueError(submitError instanceof Error ? submitError.message : t('reissueError'))
-    } finally {
-      setReissueSubmitting(false)
-    }
-  }
-
   return (
-    <main className="synergi-page">
-      <div className="synergi-noise" />
-      <section className="synergi-shell">
-        <header className="synergi-topbar">
-          <Link href={buildPrivateEstatesHref(language)} className="synergi-backlink">
-            {t('backToPrivateEstates')}
-          </Link>
+    <main className="synergi-auth-shell">
+      <div className="synergi-auth-top">
+        <Link href="/" className="inline-flex items-center gap-2 text-xs opacity-80 hover:opacity-100">
+          <ArrowLeft className="h-4 w-4" />
+          <span>{en ? 'Back to site' : 'Volver al sitio'}</span>
+        </Link>
+        <SynergiUiToggles />
+      </div>
 
-          <div className="synergi-brand">
-            <div className="synergi-brand-badge">
-              <SynergiBrandMark size={40} className="synergi-brand-logo" />
-            </div>
-            <div>
-              <p className="synergi-brand-name">{SYNERGI_BRAND.name.toUpperCase()}</p>
-              <p className="synergi-brand-line">{t('brandLine')}</p>
-            </div>
-          </div>
-
-          <SynergiUiToggles />
+      <section className="synergi-auth-card">
+        <header className="synergi-auth-header">
+          <SynergiBrandMark size={50} />
+          <div className="synergi-auth-divider" />
+          <p className="text-sm font-bold tracking-tight">Anclora Synergi</p>
+          <span className="text-xs opacity-70">{en ? 'Partner Portal' : 'Portal de Partners'}</span>
         </header>
 
-        <div className="synergi-grid">
-          <section className="synergi-panel synergi-hero-panel">
-            <p className="synergi-eyebrow">{t('loginEyebrow')}</p>
-            <h1 className="synergi-title">{t('loginTitle')}</h1>
-            <p className="synergi-subtitle">{t('loginSubtitle')}</p>
-
-            <div className="synergi-highlight">
-              <h2>{t('sideTitle')}</h2>
-              <p>{t('sideSubtitle')}</p>
-            </div>
-
-            <div className="synergi-signals">
-              <article className="synergi-signal-card">
-                <Mail className="synergi-signal-icon" />
-                <h3>{t('signalOneTitle')}</h3>
-                <p>{t('signalOneCopy')}</p>
-              </article>
-              <article className="synergi-signal-card">
-                <ShieldCheck className="synergi-signal-icon is-cyan" />
-                <h3>{t('signalTwoTitle')}</h3>
-                <p>{t('signalTwoCopy')}</p>
-              </article>
-              <article className="synergi-signal-card">
-                <Sparkles className="synergi-signal-icon" />
-                <h3>{t('signalThreeTitle')}</h3>
-                <p>{t('signalThreeCopy')}</p>
-              </article>
-            </div>
-          </section>
-
-          <section className="synergi-panel synergi-form-panel">
-            <div className="synergi-approved-card">
-              <div className="synergi-approved-icon">
-                <KeyRound size={18} />
-              </div>
-              <div>
-                <p className="synergi-approved-title">{t('approvedTitle')}</p>
-                <p className="synergi-approved-copy">{t('approvedCopy')}</p>
-              </div>
-            </div>
-
-            <div className="synergi-form-header">
-              <p className="synergi-form-eyebrow">{t('loginEyebrow')}</p>
-              <h2>{t('formTitle')}</h2>
-              <p>{t('formSubtitle')}</p>
-            </div>
-
-            <form className="synergi-form" onSubmit={handleSubmit}>
-              <input
-                className="synergi-input"
-                type="email"
-                placeholder={t('fieldEmail')}
-                value={form.email}
-                onChange={(event) => setForm((prev) => ({ ...prev, email: event.target.value }))}
-                autoComplete="email"
-                required
-                disabled={submitting}
-              />
-              <input
-                className="synergi-input"
-                type="password"
-                placeholder={t('fieldCode')}
-                value={form.secret}
-                onChange={(event) => setForm((prev) => ({ ...prev, secret: event.target.value }))}
-                autoComplete="current-password"
-                required
-                disabled={submitting}
-              />
-
-              <label className="synergi-checkrow">
-                <input
-                  type="checkbox"
-                  checked={form.remember}
-                  onChange={(event) => setForm((prev) => ({ ...prev, remember: event.target.checked }))}
-                  disabled={submitting}
-                />
-                <span>{t('remember')}</span>
-              </label>
-
-              {error ? <p className="synergi-notice">{error}</p> : null}
-              {notice ? <p className="synergi-notice synergi-notice-success">{notice}</p> : null}
-
-              <button className="synergi-button" type="submit" disabled={submitting}>
-                {submitting ? t('submitting') : t('cta')}
-              </button>
-            </form>
-
-            <div className="synergi-support-grid">
-              <a href="mailto:synergi@anclora.com?subject=Synergi%20Partner%20Access" className="synergi-support-card">
-                <p>{t('supportTitle')}</p>
-                <span>{t('supportCopy')}</span>
+        {identityEnabled && (
+          <div className="flex flex-col gap-2">
+            <div className="ac-status-flag-anchor">
+              <a
+                href={`/api/auth/anclora-identity/login${identityErr ? '?prompt=login' : ''}`}
+                data-testid="anclora-identity-login-link"
+                className="synergi-auth-cta"
+              >
+                <ShieldCheck className="h-4 w-4" />
+                <span>{en ? 'Continue with Anclora Identity' : 'Continuar con Anclora Identity'}</span>
               </a>
-              <div className="synergi-support-card synergi-support-card-form">
-                <p>{t('resetTitle')}</p>
-                <span>{t('resetCopy')}</span>
-                <form className="synergi-form synergi-inline-form" onSubmit={handleReissue}>
-                  <input
-                    className="synergi-input"
-                    type="email"
-                    placeholder={t('reissueEmail')}
-                    value={reissueEmail}
-                    onChange={(event) => setReissueEmail(event.target.value)}
-                    autoComplete="email"
-                    required
-                    disabled={reissueSubmitting}
-                  />
-                  {reissueError ? <p className="synergi-notice">{reissueError}</p> : null}
-                  {reissueNotice ? <p className="synergi-notice synergi-notice-success">{reissueNotice}</p> : null}
-                  <button className="synergi-button synergi-button-link" type="submit" disabled={reissueSubmitting}>
-                    {reissueSubmitting ? t('reissueSubmitting') : t('reissueCta')}
+              {identityMessage && (
+                <div className="ac-status-flag">
+                  <button
+                    type="button"
+                    className="ac-status-flag__trigger"
+                    aria-label={en ? 'Anclora Identity notice' : 'Aviso de Anclora Identity'}
+                    aria-expanded={flagOpen}
+                    onClick={() => setFlagOpen((v) => !v)}
+                  >
+                    !
                   </button>
-                </form>
-              </div>
+                  {flagOpen && (
+                    <div role="status" className="ac-status-flag__bubble">
+                      {identityMessage}
+                    </div>
+                  )}
+                </div>
+              )}
             </div>
-          </section>
-        </div>
+            <a
+              href="/api/auth/anclora-identity/login?prompt=login"
+              data-testid="anclora-identity-switch-link"
+              className="synergi-auth-switch"
+            >
+              {en ? 'Switch Anclora Identity account' : 'Cambiar cuenta de Anclora Identity'}
+            </a>
+          </div>
+        )}
+
+        {(!identityEnabled || showLegacy) && (
+          <form onSubmit={handleSubmit} className="flex flex-col gap-2.5 pt-1">
+            <label className="text-xs opacity-80">
+              <span className="mb-1 inline-flex items-center gap-1.5">
+                <Mail className="h-3.5 w-3.5" />
+                {t('loginEmail')}
+              </span>
+              <input
+                type="email"
+                required
+                value={form.email}
+                onChange={(e) => setForm((prev) => ({ ...prev, email: e.target.value }))}
+                className="w-full rounded-lg border border-white/15 bg-black/20 px-3 py-2 text-sm outline-none"
+              />
+            </label>
+            <label className="text-xs opacity-80">
+              <span className="mb-1 inline-flex items-center gap-1.5">
+                <KeyRound className="h-3.5 w-3.5" />
+                {t('loginSecret')}
+              </span>
+              <input
+                type="password"
+                required
+                value={form.secret}
+                onChange={(e) => setForm((prev) => ({ ...prev, secret: e.target.value }))}
+                className="w-full rounded-lg border border-white/15 bg-black/20 px-3 py-2 text-sm outline-none"
+              />
+            </label>
+            {error && <p role="alert" className="text-xs text-red-400">{error}</p>}
+            {notice && <p role="status" className="text-xs text-emerald-400">{notice}</p>}
+            <button type="submit" disabled={submitting} className="synergi-auth-cta border-0 cursor-pointer">
+              {submitting ? t('loginSubmitting') : t('loginSubmit')}
+            </button>
+          </form>
+        )}
+
+        {identityEnabled && (
+          <button
+            type="button"
+            onClick={() => setShowLegacy((v) => !v)}
+            className="text-[11px] opacity-65 hover:opacity-100 underline bg-transparent border-0 cursor-pointer"
+          >
+            {showLegacy
+              ? (en ? 'Hide legacy partner login' : 'Ocultar acceso con clave anterior')
+              : (en ? 'Legacy partner credentials' : 'Acceso con clave de partner anterior')}
+          </button>
+        )}
+
+        <p className="text-center text-xs opacity-75 pt-1">
+          {en ? 'Need partner access? ' : '¿Necesitas acceso como partner? '}
+          <Link href="/#partner-admission" className="underline font-semibold">
+            {en ? 'Request admission' : 'Solicitar acceso'}
+          </Link>
+        </p>
       </section>
     </main>
   )

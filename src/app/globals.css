@@ -2329,3 +2329,75 @@ input {
     align-items: flex-start;
   }
 }
+
+.synergi-auth-shell {
+  min-height: 100dvh;
+  display: grid;
+  place-items: center;
+  padding: 24px 16px;
+  background: radial-gradient(circle at 78% 12%, color-mix(in srgb, var(--synergi-champagne) 16%, transparent), transparent 34%), var(--synergi-ink);
+  color: var(--synergi-cream);
+  position: relative;
+}
+.synergi-auth-top {
+  position: absolute;
+  top: 16px;
+  left: 20px;
+  right: 20px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  z-index: 5;
+}
+.synergi-auth-card {
+  width: min(440px, 100%);
+  min-height: 0;
+  padding: 22px 20px 20px;
+  border-radius: 20px;
+  background: var(--synergi-panel-bg);
+  border: 1px solid color-mix(in srgb, var(--synergi-champagne) 32%, transparent);
+  box-shadow: 0 32px 80px -40px color-mix(in srgb, var(--synergi-champagne) 45%, transparent);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  position: relative;
+}
+.synergi-auth-header {
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+}
+.synergi-auth-divider {
+  width: 50px;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, var(--synergi-champagne), transparent);
+}
+.synergi-auth-cta {
+  height: 42px;
+  border-radius: 10px;
+  background: linear-gradient(135deg, var(--synergi-champagne) 0%, var(--synergi-cyan) 100%);
+  color: #ffffff;
+  font-size: 13px;
+  font-weight: 700;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  text-decoration: none;
+}
+.synergi-auth-switch {
+  font-size: 12px;
+  text-align: center;
+  color: var(--synergi-champagne);
+  text-decoration: underline;
+}
+.synergi-auth-card .ac-status-flag-anchor { position: relative; }
+.synergi-auth-card .ac-status-flag { position: absolute; right: 8px; top: 50%; transform: translateY(-50%); z-index: 5; }
+.synergi-auth-card .ac-status-flag__trigger { width: 24px; height: 24px; border-radius: 999px; border: 1px solid #f59e0b; color: #f59e0b; background: var(--synergi-ink); font-size: 12px; font-weight: 800; display: grid; place-items: center; cursor: pointer; }
+.synergi-auth-card .ac-status-flag__bubble { position: absolute; right: 0; top: calc(100% + 8px); width: min(260px, calc(100vw - 40px)); padding: 8px 10px; border-radius: 10px; border: 1px solid rgba(245, 158, 11, 0.45); background: var(--synergi-ink); color: var(--synergi-cream); font-size: 12px; line-height: 1.45; box-shadow: 0 12px 30px rgba(0,0,0,0.35); z-index: 20; }
+@media (min-width: 801px) and (max-height: 780px) {
+  .synergi-auth-shell { padding-block: 10px; }
+  .synergi-auth-card { padding: 14px 18px; gap: 7px; }
+}
