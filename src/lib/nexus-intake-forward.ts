@@ -66,7 +66,7 @@ export async function forwardSynergiAdmissionToNexus(
     nexusApiKey?: string;
     admissionId: string;
   },
-): Promise<void> {
+): Promise<{ ok: boolean; nexusRequestId?: string }> {
   const { nexusBaseUrl, admissionId } = options;
   const baseUrl = nexusBaseUrl || process.env.NEXUS_BASE_URL || 'https://nexus.anclora.group';
 
@@ -87,11 +87,15 @@ export async function forwardSynergiAdmissionToNexus(
         admissionId,
         status: response.status,
       });
+      return { ok: false };
     }
+    const body = (await response.json().catch(() => ({}))) as { request_id?: string; id?: string };
+    return { ok: true, nexusRequestId: body.request_id || body.id };
   } catch (err) {
     console.error('[synergi] Failed to forward admission to Nexus', {
       admissionId,
       message: err instanceof Error ? err.message : String(err),
     });
+    return { ok: false };
   }
 }

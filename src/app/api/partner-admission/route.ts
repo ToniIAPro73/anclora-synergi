@@ -1,6 +1,5 @@
-import { after } from 'next/server'
+import { randomUUID } from 'node:crypto'
 import { NextRequest, NextResponse } from 'next/server'
-import { createPartnerAdmission } from '@/lib/partner-admissions-store'
 import {
   buildRateLimitKey,
   checkRateLimit,
@@ -175,27 +174,27 @@ export async function POST(request: NextRequest) {
   }
 
   const serviceSummary = [speciality, vision].filter(Boolean).join(' | ').slice(0, 3000)
-  let admission: { id: string; status: string; created_at: string }
+  const admissionId = randomUUID()
+  const createdAt = new Date().toISOString()
 
-  try {
-    admission = await createPartnerAdmission({
-      fullName: name,
-      email,
-      companyName: payload.brand?.trim() || undefined,
-      serviceCategory: 'professional',
-      serviceSummary: serviceSummary || vision,
-      collaborationPitch: vision,
-      coverageAreas: [],
-      languages: [],
-      sustainabilityFocus: false,
-      privacyAccepted: true,
-      newsletterOptIn: payload.newsletterOptIn === true,
-      captchaProvider: 'recaptcha',
-      captchaHostname: verification.hostname,
-      submissionLanguage,
-      submissionSource: 'synergi',
-    })
-  } catch {
+  const nexusPayload = buildSynergiAdmissionIntakePayload({
+    admissionId,
+    fullName: name,
+    email,
+    companyName: payload.brand?.trim() || null,
+    serviceCategory: 'professional',
+    serviceSummary: serviceSummary || vision,
+    submissionLanguage,
+    submissionSource: 'synergi',
+    privacyAccepted: true,
+  })
+  const nexusResult = await forwardSynergiAdmissionToNexus(nexusPayload, {
+    nexusBaseUrl: process.env.NEXUS_BASE_URL,
+    nexusApiKey: process.env.NEXUS_INTERNAL_API_KEY,
+    admissionId,
+  })
+
+  if (!nexusResult.ok) {
     await recordSynergiAuditEvent({
       eventType: 'partner_admission_persist_failed',
       actorType: 'system',
@@ -208,7 +207,7 @@ export async function POST(request: NextRequest) {
       details: { submissionLanguage },
     })
     return NextResponse.json(
-      { error: 'Unable to persist partner admission in Neon.' },
+      { error: 'Unable to submit partner admission to Nexus.' },
       { status: 502 }
     )
   }
@@ -223,38 +222,18 @@ export async function POST(request: NextRequest) {
     ipAddress,
     userAgent,
     subjectType: 'partner_admission',
-    subjectId: admission.id,
+    subjectId: nexusResult.nexusRequestId ?? admissionId,
     details: {
       submissionLanguage,
       captchaHostname: verification.hostname || null,
     },
   })
 
-  // Forward to Nexus with Anclora Intake Contract v1 (fire-and-forget)
-  const nexusPayload = buildSynergiAdmissionIntakePayload({
-    admissionId: admission.id,
-    fullName: name,
-    email,
-    companyName: payload.brand?.trim() || null,
-    serviceCategory: 'professional',
-    serviceSummary: [speciality, vision].filter(Boolean).join(' | ').slice(0, 3000),
-    submissionLanguage,
-    submissionSource: 'synergi',
-    privacyAccepted: true,
-  })
-  after(() =>
-    forwardSynergiAdmissionToNexus(nexusPayload, {
-      nexusBaseUrl: process.env.NEXUS_BASE_URL,
-      nexusApiKey: process.env.NEXUS_INTERNAL_API_KEY,
-      admissionId: admission.id,
-    })
-  )
-
   return NextResponse.json({
     ok: true,
     message: 'Partner admission submitted',
-    admission_id: admission.id,
-    status: admission.status,
-    created_at: admission.created_at,
+    admission_id: nexusResult.nexusRequestId ?? admissionId,
+    status: 'pending',
+    created_at: createdAt,
   })
 }
