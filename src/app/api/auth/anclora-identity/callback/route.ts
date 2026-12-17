@@ -2,7 +2,7 @@ import { cookies } from 'next/headers'
 import { NextResponse } from 'next/server'
 import { getIdentityConfig, isAncloraIdentityEnabled, verifyState } from '@/lib/anclora-identity/oidc'
 import { createPartnerSessionCookie } from '@/lib/partner-auth'
-import { getPartnerAccountByEmail } from '@/lib/partner-admissions-store'
+import { ensureActivePartnerAccountForIdentity } from '@/lib/partner-admissions-store'
 
 export async function GET(request: Request) {
   if (!isAncloraIdentityEnabled()) {
@@ -53,6 +53,7 @@ export async function GET(request: Request) {
     const info = (await userInfoRes.json()) as {
       sub?: string
       email?: string
+      name?: string
       email_verified?: boolean
       platform_roles?: string[]
       application_memberships?: string[]
@@ -67,9 +68,14 @@ export async function GET(request: Request) {
       return NextResponse.redirect(new URL('/login?identity_error=membership_required', request.url))
     }
 
-    const partnerAccount = await getPartnerAccountByEmail(info.email.trim().toLowerCase())
-    const sessionSubject = partnerAccount?.id ?? info.sub
-    await createPartnerSessionCookie(sessionSubject, 'active', true)
+    const partnerAccount = await ensureActivePartnerAccountForIdentity({
+      email: info.email,
+      fullName: info.name,
+    })
+    if (partnerAccount.account_status === 'paused') {
+      return NextResponse.redirect(new URL('/login?identity_error=membership_required', request.url))
+    }
+    await createPartnerSessionCookie(partnerAccount.id, 'active', true)
     store.set('synergi_auth_method', 'identity', {
       httpOnly: true,
       sameSite: 'lax',

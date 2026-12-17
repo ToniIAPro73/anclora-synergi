@@ -208,8 +208,9 @@ export function SynergiWorkspacePage(props: WorkspaceProps) {
     deliveryOwner: '',
   })
   async function handleLogout() {
-    await fetch('/api/partner/session', { method: 'DELETE' })
-    window.location.assign('/login')
+    const res = await fetch('/api/auth/anclora-identity/logout', { method: 'POST' })
+    const data = (await res.json().catch(() => ({}))) as { identityLogoutUrl?: string | null }
+    window.location.assign(data.identityLogoutUrl || '/login')
   }
 
   async function handleProfileSubmit(event: FormEvent<HTMLFormElement>) {

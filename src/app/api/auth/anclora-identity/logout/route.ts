@@ -14,7 +14,7 @@ export async function POST(request: Request) {
     const { issuer, clientId, origin } = getIdentityConfig(request.url)
     const endUrl = new URL(`${issuer}/session/end`)
     endUrl.searchParams.set('client_id', clientId)
-    endUrl.searchParams.set('post_logout_redirect_uri', `${origin}/login`)
+    endUrl.searchParams.set('post_logout_redirect_uri', `${origin}/`)
     identityLogoutUrl = endUrl.toString()
   }
   return NextResponse.json({ ok: true, identityLogoutUrl })

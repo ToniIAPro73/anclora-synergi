@@ -619,6 +619,119 @@ export async function markPartnerLogin(partnerAccountId: string) {
   `
 }
 
+export async function ensureActivePartnerAccountForIdentity(input: {
+  email: string
+  fullName?: string | null
+}) {
+  globalThis.__ancloraSynergiPartnerAdmissionsSchemaReady ??= ensurePartnerAdmissionsSchema()
+  await globalThis.__ancloraSynergiPartnerAdmissionsSchemaReady
+
+  const normalizedEmail = input.email.trim().toLowerCase()
+  const displayName = (input.fullName || '').trim() || normalizedEmail.split('@')[0] || 'Anclora Partner'
+
+  const existing = await getPartnerAccountByEmail(normalizedEmail)
+  if (existing) {
+    if (existing.account_status === 'invited') {
+      await sql`
+        UPDATE partner_accounts
+        SET
+          account_status = 'active',
+          activated_at = COALESCE(activated_at, NOW()),
+          last_login_at = NOW(),
+          updated_at = NOW()
+        WHERE id = ${existing.id};
+      `
+    } else {
+      await markPartnerLogin(existing.id)
+    }
+
+    await sql`
+      INSERT INTO partner_workspaces (
+        partner_account_id,
+        workspace_status,
+        display_name,
+        welcome_note,
+        updated_at
+      )
+      VALUES (
+        ${existing.id},
+        ${existing.account_status === 'paused' ? 'paused' : 'active'},
+        ${existing.company_name || existing.full_name || displayName},
+        ${'Synergi workspace active via Anclora Identity.'},
+        NOW()
+      )
+      ON CONFLICT (partner_account_id)
+      DO UPDATE SET
+        workspace_status = CASE
+          WHEN partner_workspaces.workspace_status = 'invited' THEN 'active'
+          ELSE partner_workspaces.workspace_status
+        END,
+        updated_at = NOW();
+    `
+
+    return (await getPartnerAccountById(existing.id)) ?? existing
+  }
+
+  const inserted = await sql`
+    INSERT INTO partner_accounts (
+      email,
+      full_name,
+      account_status,
+      activated_at,
+      last_login_at,
+      updated_at
+    )
+    VALUES (
+      ${normalizedEmail},
+      ${displayName},
+      'active',
+      NOW(),
+      NOW(),
+      NOW()
+    )
+    ON CONFLICT (email)
+    DO UPDATE SET
+      last_login_at = NOW(),
+      updated_at = NOW()
+    RETURNING
+      id,
+      admission_id,
+      email,
+      full_name,
+      company_name,
+      account_status,
+      invite_code_hash,
+      invite_code_expires_at,
+      activated_at,
+      last_login_at,
+      created_at,
+      updated_at;
+  `
+
+  const account = inserted[0] as PartnerAccountRecord
+
+  await sql`
+    INSERT INTO partner_workspaces (
+      partner_account_id,
+      workspace_status,
+      display_name,
+      welcome_note,
+      updated_at
+    )
+    VALUES (
+      ${account.id},
+      'active',
+      ${account.company_name || account.full_name || displayName},
+      ${'Synergi workspace active via Anclora Identity.'},
+      NOW()
+    )
+    ON CONFLICT (partner_account_id)
+    DO NOTHING;
+  `
+
+  return account
+}
+
 export async function activatePartnerAccount(input: {
   partnerAccountId: string
   passwordHash: string
