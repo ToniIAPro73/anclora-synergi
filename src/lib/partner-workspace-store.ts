@@ -1021,11 +1021,6 @@ export async function ensurePartnerWorkspaceSchema() {
   `
 
   await sql`
-    CREATE INDEX IF NOT EXISTS idx_partner_assets_partner_group_version
-      ON partner_assets (partner_account_id, asset_group_key, version_number DESC);
-  `
-
-  await sql`
     ALTER TABLE partner_assets
       ADD COLUMN IF NOT EXISTS asset_group_key TEXT NOT NULL DEFAULT '';
   `
@@ -1033,6 +1028,11 @@ export async function ensurePartnerWorkspaceSchema() {
   await sql`
     ALTER TABLE partner_assets
       ADD COLUMN IF NOT EXISTS version_number INTEGER NOT NULL DEFAULT 1;
+  `
+
+  await sql`
+    CREATE INDEX IF NOT EXISTS idx_partner_assets_partner_group_version
+      ON partner_assets (partner_account_id, asset_group_key, version_number DESC);
   `
 
   await sql`
