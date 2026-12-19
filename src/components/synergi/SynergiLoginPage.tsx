@@ -123,6 +123,13 @@ export function SynergiLoginPage({
             >
               {en ? 'Switch Anclora Identity account' : 'Cambiar cuenta de Anclora Identity'}
             </a>
+            <a
+              href="https://anclora-identity.anclora.com/password/recover?client_id=synergi"
+              data-testid="anclora-identity-recover-link"
+              className="synergi-auth-switch"
+            >
+              {en ? 'Recover your Anclora Identity password' : 'Recuperar contraseña de Anclora Identity'}
+            </a>
           </div>
         )}
 
